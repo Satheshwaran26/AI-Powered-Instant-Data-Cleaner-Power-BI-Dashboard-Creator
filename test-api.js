@@ -1,7 +1,11 @@
 // Test script to verify Gemini API integration
 const testGeminiAPI = async () => {
-  const API_KEY = 'AIzaSyA4oxphrBZj1jmLNe6xfl-5UryNEDoysfM';
-  const API_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent';
+  const API_KEY = process.env.GEMINI_API_KEY;
+  const API_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent';
+
+  if (!API_KEY) {
+    throw new Error('Missing GEMINI_API_KEY environment variable');
+  }
   
   try {
     const response = await fetch(API_URL, {

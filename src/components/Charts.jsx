@@ -30,7 +30,7 @@ ChartJS.register(
   RadialLinearScale
 );
 
-const Charts = ({ data }) => {
+const Charts = ({ data, aiReport = '' }) => {
   const chartRef = useRef(null);
   const [selectedCharts, setSelectedCharts] = useState(['bar', 'pie', 'line', 'doughnut']);
   const [colorScheme, setColorScheme] = useState('default');
@@ -43,6 +43,21 @@ const Charts = ({ data }) => {
   const [dataSampleSize, setDataSampleSize] = useState(1000);
   const [useSampling, setUseSampling] = useState(true);
   const [aggregationMethod, setAggregationMethod] = useState('sum');
+
+  const parseReportToJSON = (reportText) => {
+    if (!reportText) return null;
+
+    const withoutStartFence = reportText.replace(/^```(?:json)?\s*/i, '');
+    const cleaned = withoutStartFence.replace(/```\s*$/i, '').trim();
+
+    try {
+      return JSON.parse(cleaned);
+    } catch {
+      return null;
+    }
+  };
+
+  const reportData = parseReportToJSON(aiReport);
 
   const chartTypes = [
     { id: 'bar', name: 'Bar Chart', icon: BarChart3 },
@@ -650,6 +665,88 @@ const Charts = ({ data }) => {
           </div>
         )}
       </div>
+
+      {aiReport && (
+        <div className="px-6 pt-6">
+          <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-5">
+            <h3 className="text-lg font-semibold text-emerald-900 mb-2">AI Report</h3>
+            <p className="text-sm text-emerald-800 mb-3">Generated after data cleaning to summarize quality and recommendations.</p>
+
+            {reportData ? (
+              <div className="space-y-4">
+                {reportData.executiveSummary && (
+                  <div className="bg-white border border-emerald-200 rounded-lg p-4">
+                    <h4 className="text-sm font-semibold text-gray-900 mb-3">Executive Summary</h4>
+                    <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                      <div className="bg-emerald-50 rounded-lg p-3 text-center">
+                        <div className="text-xs text-gray-600">Original Rows</div>
+                        <div className="text-lg font-bold text-emerald-700">{reportData.executiveSummary.originalRows ?? '-'}</div>
+                      </div>
+                      <div className="bg-emerald-50 rounded-lg p-3 text-center">
+                        <div className="text-xs text-gray-600">Cleaned Rows</div>
+                        <div className="text-lg font-bold text-emerald-700">{reportData.executiveSummary.cleanedRows ?? '-'}</div>
+                      </div>
+                      <div className="bg-emerald-50 rounded-lg p-3 text-center">
+                        <div className="text-xs text-gray-600">Rows Removed</div>
+                        <div className="text-lg font-bold text-emerald-700">{reportData.executiveSummary.rowsRemoved ?? '-'}</div>
+                      </div>
+                      <div className="bg-emerald-50 rounded-lg p-3 text-center">
+                        <div className="text-xs text-gray-600">Duplicates Removed</div>
+                        <div className="text-lg font-bold text-emerald-700">{reportData.executiveSummary.duplicatesRemoved ?? '-'}</div>
+                      </div>
+                      <div className="bg-emerald-50 rounded-lg p-3 text-center">
+                        <div className="text-xs text-gray-600">Retention Rate</div>
+                        <div className="text-lg font-bold text-emerald-700">{reportData.executiveSummary.retentionRate ?? '-'}</div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {Array.isArray(reportData.processingDetails) && reportData.processingDetails.length > 0 && (
+                  <div className="bg-white border border-emerald-200 rounded-lg p-4">
+                    <h4 className="text-sm font-semibold text-gray-900 mb-2">Processing Details</h4>
+                    <ul className="text-sm text-gray-700 space-y-1">
+                      {reportData.processingDetails.map((item, index) => (
+                        <li key={index}>• {item}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {(reportData.recommendations?.immediateActions || reportData.recommendations?.longTermImprovements) && (
+                  <div className="bg-white border border-emerald-200 rounded-lg p-4">
+                    <h4 className="text-sm font-semibold text-gray-900 mb-2">Recommendations</h4>
+                    {Array.isArray(reportData.recommendations?.immediateActions) && reportData.recommendations.immediateActions.length > 0 && (
+                      <div className="mb-3">
+                        <div className="text-xs font-semibold text-emerald-800 mb-1">Immediate Actions</div>
+                        <ul className="text-sm text-gray-700 space-y-1">
+                          {reportData.recommendations.immediateActions.map((item, index) => (
+                            <li key={index}>• {item}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {Array.isArray(reportData.recommendations?.longTermImprovements) && reportData.recommendations.longTermImprovements.length > 0 && (
+                      <div>
+                        <div className="text-xs font-semibold text-emerald-800 mb-1">Long-Term Improvements</div>
+                        <ul className="text-sm text-gray-700 space-y-1">
+                          {reportData.recommendations.longTermImprovements.map((item, index) => (
+                            <li key={index}>• {item}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="bg-white border border-emerald-200 rounded-lg p-4">
+                <p className="text-sm text-gray-700 whitespace-pre-wrap break-words">{aiReport}</p>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Clean Charts Grid */}
       <div className="p-6">

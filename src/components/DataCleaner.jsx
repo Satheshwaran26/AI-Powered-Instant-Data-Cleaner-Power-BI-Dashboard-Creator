@@ -8,10 +8,35 @@ const DataCleaner = ({ data, columns, onCleanedData }) => {
   const [cleanedData, setCleanedData] = useState(null);
   const [errors, setErrors] = useState([]);
   const [cleaningDetails, setCleaningDetails] = useState(null);
+  const [aiAnalysisData, setAiAnalysisData] = useState(null);
+  const [aiAnalysisText, setAiAnalysisText] = useState('');
+  const [aiReport, setAiReport] = useState('');
+
+  const parseAIAnalysis = (analysisText) => {
+    const withoutStartFence = analysisText.replace(/^```(?:json)?\s*/i, '');
+    const cleanedText = withoutStartFence.replace(/```\s*$/i, '').trim();
+
+    try {
+      return { data: JSON.parse(cleanedText), text: '' };
+    } catch {
+      return { data: null, text: cleanedText };
+    }
+  };
+
+  const toTitleCase = (value) => {
+    return value
+      .replace(/_/g, ' ')
+      .replace(/\b\w/g, (char) => char.toUpperCase());
+  };
 
   const callGeminiAPI = async (prompt) => {
-    const API_KEY = 'AIzaSyA4oxphrBZj1jmLNe6xfl-5UryNEDoysfM';
-    const API_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent';
+    const API_KEY = import.meta.env.VITE_GEMINI_API_KEY;
+    const API_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent';
+
+    if (!API_KEY) {
+      console.warn('Gemini API key not found. Set VITE_GEMINI_API_KEY in .env.local.');
+      return null;
+    }
     
     try {
       const response = await fetch(API_URL, {
@@ -56,6 +81,9 @@ const DataCleaner = ({ data, columns, onCleanedData }) => {
     setIsCleaning(true);
     setCleaningStatus('Analyzing data structure...');
     setErrors([]);
+    setAiAnalysisData(null);
+    setAiAnalysisText('');
+    setAiReport('');
 
     try {
       // Prepare data sample for analysis
@@ -95,8 +123,13 @@ const DataCleaner = ({ data, columns, onCleanedData }) => {
       const analysis = await callGeminiAPI(analysisPrompt);
       if (analysis) {
         console.log('AI Analysis:', analysis);
+        const parsedAnalysis = parseAIAnalysis(analysis);
+        setAiAnalysisData(parsedAnalysis.data);
+        setAiAnalysisText(parsedAnalysis.text);
       } else {
         console.log('AI Analysis unavailable, proceeding with local data cleaning...');
+        setAiAnalysisData(null);
+        setAiAnalysisText('AI analysis unavailable. Local cleaning algorithms were used.');
       }
 
       setCleaningStatus('Cleaning data...');
@@ -239,14 +272,32 @@ const DataCleaner = ({ data, columns, onCleanedData }) => {
         - Cleaned rows: ${cleanedData.length}
         - Removed duplicates: ${data.length - cleanedData.length}
         
-        Provide recommendations for further data quality improvements.
+        Return ONLY valid JSON. No markdown, no explanation text.
+        Use this schema exactly:
+        {
+          "title": "Data Cleaning Report",
+          "executiveSummary": {
+            "originalRows": number,
+            "cleanedRows": number,
+            "rowsRemoved": number,
+            "duplicatesRemoved": number,
+            "retentionRate": string
+          },
+          "processingDetails": [string],
+          "recommendations": {
+            "immediateActions": [string],
+            "longTermImprovements": [string]
+          }
+        }
       `;
 
       const report = await callGeminiAPI(reportPrompt);
       if (report) {
         console.log('AI Report:', report);
+        setAiReport(report.trim());
       } else {
         console.log('AI Report generation unavailable, using local summary...');
+        setAiReport(`Data cleaning completed with local summary. Original rows: ${data.length}, Cleaned rows: ${cleanedData.length}, Removed rows: ${data.length - cleanedData.length}.`);
       }
 
       // Store cleaning details
@@ -261,7 +312,9 @@ const DataCleaner = ({ data, columns, onCleanedData }) => {
       
       setCleaningDetails(cleaningDetails);
       setCleanedData(cleanedData);
-      onCleanedData(cleanedData);
+      onCleanedData(cleanedData, {
+        aiReport: report ? report.trim() : `Data cleaning completed with local summary. Original rows: ${data.length}, Cleaned rows: ${cleanedData.length}, Removed rows: ${data.length - cleanedData.length}.`
+      });
       
       if (analysis && report) {
         setCleaningStatus('Data cleaning completed successfully with AI analysis!');
@@ -490,6 +543,77 @@ const DataCleaner = ({ data, columns, onCleanedData }) => {
               )}
             </div>
           )}
+
+          {(aiAnalysisData || aiAnalysisText || aiReport) && (
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-6 space-y-4">
+              <h4 className="text-lg font-semibold text-slate-900">Post-Clean AI Insights</h4>
+
+              {aiReport && (
+                <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4">
+                  <h5 className="text-base font-semibold text-emerald-800 mb-2">AI Report</h5>
+                  <pre className="text-sm text-emerald-900 whitespace-pre-wrap break-words bg-white border border-emerald-200 rounded-lg p-4 overflow-x-auto">
+                    {aiReport}
+                  </pre>
+                </div>
+              )}
+
+              {aiAnalysisData?.data_quality_analysis && (
+                <div className="bg-indigo-50 border border-indigo-200 rounded-xl p-4">
+                  <h5 className="text-base font-semibold text-indigo-800 mb-3">Key Findings</h5>
+                  <div className="space-y-3">
+                    {Object.entries(aiAnalysisData.data_quality_analysis)
+                      .filter(([, details]) => details?.issue_found)
+                      .map(([key, details]) => (
+                        <div key={key} className="bg-white border border-indigo-200 rounded-lg p-3">
+                          <div className="text-sm font-semibold text-indigo-900">{toTitleCase(key)}</div>
+                          <div className="text-sm text-gray-700 mt-1">{details.description}</div>
+                          {Array.isArray(details.specific_examples) && details.specific_examples.length > 0 && (
+                            <ul className="mt-2 text-xs text-gray-600 space-y-1">
+                              {details.specific_examples.slice(0, 2).map((example, index) => (
+                                <li key={index}>• {example.details || JSON.stringify(example)}</li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      ))}
+                  </div>
+                </div>
+              )}
+
+              {aiAnalysisData?.recommendations && (
+                <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
+                  <h5 className="text-base font-semibold text-blue-800 mb-3">Recommendations</h5>
+                  {Array.isArray(aiAnalysisData.recommendations.immediate_actions) && aiAnalysisData.recommendations.immediate_actions.length > 0 && (
+                    <div className="mb-3">
+                      <div className="text-sm font-semibold text-blue-900 mb-2">Immediate Actions</div>
+                      <ul className="text-sm text-gray-700 space-y-1">
+                        {aiAnalysisData.recommendations.immediate_actions.map((item, index) => (
+                          <li key={index}>• {item}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {Array.isArray(aiAnalysisData.recommendations.long_term_improvements) && aiAnalysisData.recommendations.long_term_improvements.length > 0 && (
+                    <div>
+                      <div className="text-sm font-semibold text-blue-900 mb-2">Long-Term Improvements</div>
+                      <ul className="text-sm text-gray-700 space-y-1">
+                        {aiAnalysisData.recommendations.long_term_improvements.map((item, index) => (
+                          <li key={index}>• {item}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {aiAnalysisText && (
+                <div className="bg-indigo-50 border border-indigo-200 rounded-xl p-4">
+                  <h5 className="text-base font-semibold text-indigo-800 mb-2">AI Analysis</h5>
+                  <p className="text-sm text-gray-700 whitespace-pre-wrap">{aiAnalysisText}</p>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -535,7 +659,7 @@ const DataCleaner = ({ data, columns, onCleanedData }) => {
       {cleanedData && (
         <div className="mt-8">
           <h2 className="text-2xl font-bold mb-4">Data Visualization Dashboard</h2>
-          <Charts data={cleanedData} />
+          <Charts data={cleanedData} aiReport={aiReport} />
         </div>
       )}
     </div>

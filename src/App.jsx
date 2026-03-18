@@ -10,6 +10,7 @@ import { Database, Sparkles, Download, BarChart3 } from 'lucide-react';
 function App() {
   const [rawData, setRawData] = useState(null);
   const [cleanedData, setCleanedData] = useState(null);
+  const [aiReport, setAiReport] = useState('');
   const [columns, setColumns] = useState([]);
   const [filename, setFilename] = useState('');
   const [currentStep, setCurrentStep] = useState('upload'); // upload, preview, clean, charts
@@ -81,13 +82,15 @@ function App() {
   const handleFileRemove = () => {
     setRawData(null);
     setCleanedData(null);
+    setAiReport('');
     setColumns([]);
     setFilename('');
     setCurrentStep('upload');
   };
 
-  const handleCleanedData = (data) => {
+  const handleCleanedData = (data, meta = {}) => {
     setCleanedData(data);
+    setAiReport(meta.aiReport || '');
     setCurrentStep('charts');
   };
 
@@ -302,7 +305,7 @@ function App() {
                 </p>
               </div>
               
-              <Charts data={cleanedData} />
+              <Charts data={cleanedData} aiReport={aiReport} />
               
               <div className="flex justify-center space-x-4">
                 <button
