@@ -6,7 +6,6 @@ import DataPreview from './components/DataPreview';
 import DataCleaner from './components/DataCleaner';
 import Charts from './components/Charts';
 import { Database, Sparkles, Download, BarChart3 } from 'lucide-react';
-
 function App() {
   const [rawData, setRawData] = useState(null);
   const [cleanedData, setCleanedData] = useState(null);
@@ -14,7 +13,6 @@ function App() {
   const [columns, setColumns] = useState([]);
   const [filename, setFilename] = useState('');
   const [currentStep, setCurrentStep] = useState('upload'); // upload, preview, clean, charts
-
   const handleFileUpload = (file) => {
     setFilename(file.name);
     setCurrentStep('preview');
@@ -36,8 +34,6 @@ function App() {
             alert('The Excel file appears to be empty.');
             return;
           }
-          
-          // Convert to object format like Papa Parse
           const headers = jsonData[0];
           const rows = jsonData.slice(1);
           const formattedData = rows.map(row => {
